@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04272b">
+<title>Harbor Daily</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;0,600;1,500&family=Nunito+Sans:wght@400;600;800&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#062a2e;color:#eef6f1;font:16px/1.45 "Nunito Sans",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:0 14px 40px}
+h1,h2,h3,.serif{font-family:"EB Garamond",Georgia,serif;font-weight:600;margin:0}
+a{color:#7fe0d3}
+header{position:relative;max-width:640px;margin:0 auto;height:420px;overflow:hidden;border-radius:0 0 26px 26px}
+header svg{position:absolute;inset:0;width:100%;height:100%}
+header .top,header .bot{position:absolute;left:20px;right:20px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+header .top{top:22px}header .bot{bottom:14px}
+header em{color:#a5efe2;font-size:20px}
+header h1{font-size:38px;line-height:1.05}
+.now{font-size:42px}
+.card{background:#0c3b41;border:1px solid #1c5a60;border-radius:20px;padding:16px;margin-top:14px}
+.label{color:#5fd3c4;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px}
+.muted{color:#9dc6c5;font-size:13px}
+.alert{background:#5a2320;border:1px solid #d9705f;border-radius:16px;padding:12px 14px;margin-top:14px}
+.alert b{font-size:17px}
+.alert.unknown{background:#4d3b14;border-color:#e0bd7a}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+button{font:inherit;font-size:14px;color:#d3eceb;background:transparent;border:1px solid #2f7a7e;border-radius:999px;padding:6px 14px;cursor:pointer}
+button.on{background:#5fd3c4;border-color:#5fd3c4;color:#05282c;font-weight:800}
+.summary{font-size:19px;margin:4px 0 10px}
+.chip{display:inline-block;background:#d9705f;color:#210c0a;border-radius:8px;padding:2px 8px;font-size:13px;font-weight:800;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 4px;text-align:left;vertical-align:top;border-top:1px solid #1c5a60}
+th{font-size:12px;color:#9dc6c5;font-weight:600}
+td:nth-child(n+3){white-space:nowrap}
+td small{display:block;color:#9dc6c5}
+tr.past{opacity:.45}
+#map{height:290px;border-radius:14px;margin-bottom:10px;background:#10484e}
+.buoy{background:none;border:0;text-align:center;color:#10202f;font-weight:800;font-size:12px}
+.buoy span{background:#fff;border-radius:9px;padding:1px 6px;white-space:nowrap}
+svg.chart{width:100%;height:auto;display:block}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #1c5a60}
+.big{font-size:30px}
+.finds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.find{background:#07333a;border-radius:14px;overflow:hidden;font-size:13px}
+.find img{width:100%;height:120px;object-fit:cover;display:block}
+.find div{padding:8px 10px}
+.find b{display:block;font-size:15px;line-height:1.2}
+.find a{text-decoration:none;color:inherit}
+.tag{display:inline-block;border:1px solid #5fd3c4;color:#8ff0e0;border-radius:6px;padding:0 6px;font-size:11px;font-weight:800;margin:4px 4px 0 0}
+.credit{font-size:10px;color:#7fa9a8;display:block;margin-top:4px}
+.more{margin:0 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.tiles div{background:#07333a;border-radius:12px;padding:8px;font-size:12px;color:#9dc6c5}
+.tiles b{display:block;font:600 24px "EB Garamond",Georgia,serif;color:#eef6f1}
+.heat{display:grid;grid-template-columns:92px repeat(12,1fr);gap:2px;align-items:center;font-size:12px}
+.heat i{display:block;height:22px;border-radius:3px;font-style:normal;cursor:pointer}
+.heat i.na{background:repeating-linear-gradient(45deg,#2a5a5e 0 2px,#0c3b41 2px 5px)}
+.heat i.cur{box-shadow:inset 0 0 0 2px #fff}
+.heat span.m{text-align:center;color:#9dc6c5;font-size:10px}
+.bar{display:grid;grid-template-columns:110px 1fr 52px;gap:8px;align-items:center;font-size:12px;margin:4px 0}
+.bar i{display:block;height:12px;border-radius:0 4px 4px 0;background:#5fd3c4}
+.bar span:last-child{text-align:right;color:#9dc6c5}
+h3{font-size:18px;margin:14px 0 6px}
+</style>
+</head>
+<body>
+<header>
+  <svg id="scene" viewBox="0 0 400 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+  <div class="top"><em class="serif" id="greet">Hello</em><h1>Greg</h1><div id="date"></div></div>
+  <div class="bot"><div class="serif"><span class="now" id="temp">--°</span> <span id="nowwind">loading</span></div><div id="nowline"></div></div>
+</header>
+<main>
+  <div id="alerts" aria-live="polite"></div>
+
+  <section class="card">
+    <div class="label">Tides</div>
+    <div class="tabs" id="tideTabs"></div>
+    <div id="tides">Loading…</div>
+  </section>
+
+  <section class="card">
+    <div class="label">Sailing</div>
+    <div class="tabs" id="tripTabs"></div>
+    <div class="tabs" id="dayTabs"></div>
+    <div id="sail">Loading…</div>
+  </section>
+
+  <section class="card">
+    <div class="label">Your wind model</div>
+    <div id="map"></div>
+    <div class="tabs" id="buoyTabs"></div>
+    <div id="chart">Loading…</div>
+    <div class="muted" id="modelAge"></div>
+    <a href="https://gregsusefulstuff.github.io/channel-wind/">See the full model</a>
+  </section>
+
+  <section class="card">
+    <div class="label">The islands · <span id="islDay">today</span>, 10 am to 5 pm</div>
+    <div id="islands">Loading…</div>
+    <div class="muted">Model forecasts on a grid of a few kilometers. They don't show what one cove is like under its cliffs.</div>
+  </section>
+
+  <section class="card">
+    <div class="label">Wing Watch · last 14 days</div>
+    <div class="tabs" id="wingTabs"></div>
+    <div id="wing">Loading…</div>
+    <a href="https://gregsusefulstuff.github.io/Wing-Watch-Santa-Barbara/">Open Wing Watch</a>
+  </section>
+
+  <section class="card">
+    <div class="label">The local catch, month by month · 2025</div>
+    <div id="catch"></div>
+  </section>
+
+  <section class="card">
+    <div class="label">A line in the water</div>
+    <div id="fish"></div>
+  </section>
+
+  <section class="card">
+    <div class="label">More</div>
+    <div class="row"><a href="https://forecast.weather.gov/shmrn.php?mz=pzz650">NWS marine forecast, East Channel</a></div>
+    <div class="muted">Coming later: events and tickets, music, harbor and Channel news.</div>
+  </section>
+
+  <p class="muted" id="foot">All times are Santa Barbara time. Wind model: your channel-wind page. Harbor and island wind, gusts and swell: Open-Meteo.com (CC BY 4.0), not tuned to your buoys. Warnings: National Weather Service. Tides: NOAA, the same station as your tide page. Birds and wildlife: your Wing Watch page. Catch: California Department of Fish and Wildlife. Check the official marine forecast before you leave.</p>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+const TZ='America/Los_Angeles', HR=3600000;
+const $=id=>document.getElementById(id);
+const fmtTime=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+const fmtWhen=t=>new Date(t).toLocaleString('en-US',{timeZone:TZ,weekday:'short',hour:'numeric',minute:'2-digit'});
+const dayKey=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:TZ});
+const hourOf=t=>+new Date(t).toLocaleString('en-US',{timeZone:TZ,hour:'2-digit',hourCycle:'h23'});
+function shiftDay(key,n){const d=new Date(key+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+function laEpoch(key,hour){const base=Date.parse(key+'T00:00:00Z')+hour*HR;for(const off of [8,7]){const t=base+off*HR;if(dayKey(t)===key&&hourOf(t)===hour)return t}return base+8*HR}
+const COMPASS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const compass=d=>d==null?'':COMPASS[Math.round(d/22.5)%16];
+
+const PTS={harbor:[34.39,-119.69],mid:[34.248,-119.836],czN:[34.045,-119.68],czS:[34.005,-119.52],
+  roN:[34.015,-120.03],roS:[33.875,-120.10],mig:[34.075,-120.35],ana:[34.03,-119.39]};
+const KEYS=Object.keys(PTS);
+const BUOYS={'46053':[34.241,-119.839,'Mid-channel'],'46054':[34.274,-120.468,'West, near Pt. Conception'],
+  '46069':[33.677,-120.213,'South of Santa Rosa'],'46025':[33.755,-119.045,'Santa Monica Basin']};
+const ZONES={PZZ650:'East Channel and Santa Cruz',PZZ673:'San Miguel and Santa Rosa',PZZ655:'Anacapa and south'};
+const STATIONS={sb:{name:'Santa Barbara',id:'9411340'},sci:{name:'Santa Cruz Island',id:'9410971'}};
+
+const state={trip:'day',day:0,buoy:'46053',station:'sb',wx:null,marine:null,model:null,modelStamp:null,alerts:null,alertFail:[],tides:{},checked:null};
+
+async function getJSON(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error(r.status);return {data:await r.json(),modified:r.headers.get('last-modified')}}
+const ll=i=>KEYS.map(k=>PTS[k][i]).join(',');
+
+async function loadWx(){
+  try{const {data}=await getJSON('https://api.open-meteo.com/v1/forecast?latitude='+ll(0)+'&longitude='+ll(1)+'&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,weather_code,cloud_cover,precipitation&daily=sunrise,sunset&models=gfs_seamless&wind_speed_unit=kn&temperature_unit=fahrenheit&timeformat=unixtime&timezone='+TZ+'&forecast_days=3&cell_selection=sea');
+    state.wx=Object.fromEntries(KEYS.map((k,i)=>[k,data[i]]))}catch(e){state.wx=false}
+}
+async function loadMarine(){
+  try{const {data}=await getJSON('https://marine-api.open-meteo.com/v1/marine?latitude='+ll(0)+'&longitude='+ll(1)+'&hourly=wave_height,wave_period,wave_direction&length_unit=imperial&timeformat=unixtime&timezone='+TZ+'&forecast_days=3');
+    state.marine=Object.fromEntries(KEYS.map((k,i)=>[k,data[i]]))}catch(e){state.marine=false}
+}
+async function loadModel(){
+  try{const {data,modified}=await getJSON('https://gregsusefulstuff.github.io/channel-wind/data/latest.json');
+    const out={};
+    for(const b in BUOYS){out[b]=new Map();
+      for(const lead of ['2','1']){const f=data[b]&&data[b][lead];if(!f)continue;
+        const start=laEpoch(shiftDay(f.date,-1),16);
+        f.speed_kts.forEach((s,i)=>{if(s!=null)out[b].set(start+i*HR,{s,d:f.dir_from_deg[i]})})}}
+    state.model=out;state.modelStamp=modified}catch(e){state.model=false}
+}
+async function loadAlerts(){
+  const found=[],fail=[];
+  await Promise.all(Object.keys(ZONES).map(async z=>{try{const {data}=await getJSON('https://api.weather.gov/alerts/active?zone='+z);
+    for(const f of data.features){const p=f.properties;found.push({zone:z,event:p.event,start:Date.parse(p.onset||p.effective),end:Date.parse(p.ends||p.expires),desc:p.description||''})}}catch(e){fail.push(z)}}));
+  state.alerts=found.filter(a=>!(a.end<Date.now()));state.alertFail=fail;state.checked=Date.now();
+}
+async function loadTides(key){
+  try{const d=new Date(Date.now()-86400000).toISOString().slice(0,10).replace(/-/g,'');
+    const {data}=await getJSON('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&application=harbordaily&begin_date='+d+'&range=120&datum=MLLW&station='+STATIONS[key].id+'&time_zone=gmt&units=english&interval=hilo&format=json');
+    if(!data.predictions)throw new Error('none');
+    state.tides[key]=data.predictions.map(p=>({t:Date.parse(p.t.replace(' ','T')+':00Z'),h:+p.v,type:p.type}))}catch(e){state.tides[key]=false}
+}
+function tideAt(ev,t){for(let i=0;i<ev.length-1;i++){const a=ev[i],b=ev[i+1];if(t>=a.t&&t<=b.t)return a.h+(b.h-a.h)*(1-Math.cos(Math.PI*(t-a.t)/(b.t-a.t)))/2}return null}
+
+/* ---------- summaries of a block of hours ---------- */
+function hours(day,from,to){const a=[];for(let h=from;h<to;h++)a.push(laEpoch(day,h));return a}
+function meanDir(list){if(!list.length)return null;let x=0,y=0;for(const d of list){x+=Math.cos(d*Math.PI/180);y+=Math.sin(d*Math.PI/180)}return (Math.atan2(y,x)*180/Math.PI+360)%360}
+function pick(src,field,ts){if(!src)return [];const h=src.hourly,out=[];for(const t of ts){const i=h.time.indexOf(t/1000);if(i>=0&&h[field]&&h[field][i]!=null)out.push(h[field][i])}return out}
+function block(point,day,from,to,buoy){
+  const ts=hours(day,from,to), wx=state.wx&&state.wx[point], sea=state.marine&&state.marine[point];
+  let speeds,dirs;
+  if(buoy){const m=state.model&&state.model[buoy];const v=m?ts.map(t=>m.get(t)).filter(Boolean):[];speeds=v.map(x=>x.s);dirs=v.map(x=>x.d)}
+  else{speeds=pick(wx,'wind_speed_10m',ts);dirs=pick(wx,'wind_direction_10m',ts)}
+  const g=pick(wx,'wind_gusts_10m',ts), w=pick(sea,'wave_height',ts), p=pick(sea,'wave_period',ts);
+  return {lo:speeds.length?Math.round(Math.min(...speeds)):null,hi:speeds.length?Math.round(Math.max(...speeds)):null,
+    avg:speeds.length?speeds.reduce((a,b)=>a+b,0)/speeds.length:null,dir:meanDir(dirs),
+    gust:g.length?Math.round(Math.max(...g)):null,swell:w.length?Math.max(...w):null,period:p.length?Math.round(p.reduce((a,b)=>a+b,0)/p.length):null};
+}
+const windTxt=b=>b.hi==null?'no data':compass(b.dir)+' '+(b.lo===b.hi?b.hi:b.lo+'–'+b.hi)+' kt';
+const gustTxt=b=>b.gust==null?'–':b.gust+' kt';
+const swellTxt=b=>b.swell==null?'–':b.swell.toFixed(1)+' ft'+(b.period?'<small>'+b.period+' s</small>':'');
+const dayOf=n=>shiftDay(dayKey(Date.now()),n);
+function alertsOn(day,zone){const a=laEpoch(day,0),b=laEpoch(shiftDay(day,1),0);return (state.alerts||[]).filter(x=>x.zone===zone&&x.start<b&&!(x.end<=a))}
+
+/* ---------- drawing ---------- */
+function buttons(id,items,current,onPick){const box=$(id);box.textContent='';for(const [k,label] of items){const b=document.createElement('button');b.textContent=label;if(k===current)b.className='on';b.onclick=()=>onPick(k);box.appendChild(b)}}
+
+function drawAlerts(){
+  const box=$('alerts');box.textContent='';
+  const add=(cls,title,body)=>{const d=document.createElement('div');d.className='alert '+cls;const b=document.createElement('b');b.textContent=title;const p=document.createElement('div');p.textContent=body;d.append(b,p);box.appendChild(d)};
+  if(state.alertFail.length)add('unknown',"Couldn't check all warnings",'No answer for: '+state.alertFail.map(z=>ZONES[z]).join(', ')+'. Read the NWS marine forecast before going out.');
+  const groups=new Map();
+  for(const a of state.alerts||[]){const k=a.event+'|'+a.start+'|'+a.end;if(!groups.has(k))groups.set(k,{...a,zones:[]});groups.get(k).zones.push(a.zone)}
+  for(const a of [...groups.values()].sort((x,y)=>x.zones.sort()[0].localeCompare(y.zones.sort()[0])||x.start-y.start)){
+    const what=(a.desc.match(/\* WHAT\.\.\.([\s\S]*?)(\n\s*\*|\n\n|$)/)||[])[1];
+    add('',a.event+': '+a.zones.map(z=>ZONES[z]).join('; '),(a.start>Date.now()?'Starts '+fmtWhen(a.start):'In effect now')+(a.end?', until '+fmtWhen(a.end):'')+'. '+(what?what.replace(/\s+/g,' '):''));
+  }
+  if(!box.children.length){const d=document.createElement('div');d.className='muted';d.style.marginTop='12px';d.textContent='No NWS marine warnings for your zones, checked '+fmtTime(state.checked)+'.';box.appendChild(d)}
+}
+
+function drawSail(){
+  buttons('tripTabs',[['day','Day sail'],['island','Santa Cruz trip']],state.trip,k=>{state.trip=k;drawSail()});
+  buttons('dayTabs',[[0,'Today'],[1,'Tomorrow']],state.day,k=>{state.day=k;drawSail();drawIslands()});
+  const day=dayOf(state.day), island=state.trip==='island';
+  const rows=island?[
+      ['Crossing out','7–11 am','mid',7,11,'46053'],
+      ['North side','10 am–4 pm','czN',10,16],
+      ['South side','10 am–4 pm','czS',10,16],
+      ['Crossing back','1–6 pm','mid',13,18,'46053']]
+    :[
+      ['Off the harbor, morning','6–11 am','harbor',6,11],
+      ['Mid-channel, morning','6–11 am','mid',6,11,'46053'],
+      ['Off the harbor, afternoon','11 am–5 pm','harbor',11,17],
+      ['Mid-channel, afternoon','11 am–5 pm','mid',11,17,'46053'],
+      ['Off the harbor, evening','5–9 pm','harbor',17,21],
+      ['Mid-channel, evening','5–9 pm','mid',17,21,'46053']];
+  const data=rows.map(r=>({name:r[0],when:r[1],buoy:r[5],to:r[4],b:block(r[2],day,r[3],r[4],r[5])}));
+  const warn=alertsOn(day,'PZZ650');
+  let html=warn.map(a=>'<div class="chip">'+a.event.replace(/[<>&]/g,'')+' '+(state.day?'tomorrow':'today')+': '+fmtWhen(a.start)+' to '+fmtWhen(a.end)+'</div> ').join('');
+  const ahead=data.filter(r=>state.day||laEpoch(day,r.to)>Date.now());
+  const top=(k,list)=>{const v=list.map(r=>r.b[k]).filter(x=>x!=null);return v.length?Math.max(...v):null};
+  const hi=top('hi',ahead),gust=top('gust',ahead),sw=top('swell',ahead);
+  let line=!ahead.length?'These sailing hours are over for today. See Tomorrow.'
+    :hi==null?"Wind forecast isn't available right now."
+    :'Wind up to '+hi+' kt'+(gust!=null?', gusts to '+gust:'')+(sw!=null?', swell to '+sw.toFixed(1)+' ft':'')+'.';
+  if(island){const n=data[1].b.avg,s=data[2].b.avg;if(n!=null&&s!=null)line+=Math.abs(n-s)>=5?' The '+(n<s?'north':'south')+' side looks calmer.':' North and south look similar.'}
+  if(warn.length)line='Read the warning first. '+line;
+  html+='<div class="summary serif">'+line+'</div><table><tr><th>Where and when</th><th>Wind</th><th>Gusts</th><th>Swell</th></tr>';
+  for(const r of data)html+='<tr'+(!state.day&&laEpoch(day,r.to)<=Date.now()?' class="past"':'')+'><td>'+r.name+'<small>'+r.when+'</small></td><td>'+windTxt(r.b)+'<small>'+(r.buoy?'your model':'Open-Meteo')+'</small></td><td>'+gustTxt(r.b)+'</td><td>'+swellTxt(r.b)+'</td></tr>';
+  html+='</table><div class="muted">Gusts come from Open-Meteo even on your-model rows, so the two can disagree.</div>';
+  const sun=state.wx&&state.wx.harbor.daily, tide=state.tides.sb;
+  if(sun)html+='<div class="row"><span>Sunrise '+fmtTime(sun.sunrise[state.day]*1000)+'</span><span>Sunset '+fmtTime(sun.sunset[state.day]*1000)+'</span></div>';
+  if(tide){const list=tide.filter(e=>dayKey(e.t)===day).map(e=>(e.type==='H'?'High ':'Low ')+fmtTime(e.t)+' ('+e.h.toFixed(1)+' ft)');html+='<div class="muted">Harbor tides: '+list.join(' · ')+'</div>'}
+  if(island&&state.tides.sci){const list=state.tides.sci.filter(e=>dayKey(e.t)===day).map(e=>(e.type==='H'?'High ':'Low ')+fmtTime(e.t)+' ('+e.h.toFixed(1)+' ft)');html+='<div class="muted">Santa Cruz tides: '+list.join(' · ')+'</div>'}
+  $('sail').innerHTML=html;
+}
+
+function drawIslands(){
+  const day=dayOf(state.day);$('islDay').textContent=state.day?'tomorrow':'today';
+  const list=[['Santa Cruz','PZZ650',[['north','czN'],['south','czS']]],['Santa Rosa','PZZ673',[['north','roN'],['south','roS']]],['San Miguel','PZZ673',[['','mig']]],['Anacapa','PZZ655',[['','ana']]]];
+  let html='';
+  for(const [name,zone,sides] of list){
+    const v=sides.map(([side,p])=>({side,b:block(p,day,10,17)}));
+    const calm=v.length===2&&v[0].b.avg!=null&&v[1].b.avg!=null&&Math.abs(v[0].b.avg-v[1].b.avg)>=5?(v[0].b.avg<v[1].b.avg?0:1):-1;
+    const w=alertsOn(day,zone);
+    html+='<div class="row"><div><b>'+name+'</b>'+(w.length?' <span class="chip">'+[...new Set(w.map(a=>a.event))].join(', ').replace(/[<>&]/g,'')+'</span>':'')+
+      v.map((x,i)=>'<div class="muted">'+(x.side?x.side+' side: ':'')+windTxt(x.b)+(x.b.swell!=null?', swell '+x.b.swell.toFixed(1)+' ft':'')+(i===calm?' · calmer':'')+'</div>').join('')+'</div></div>';
+  }
+  $('islands').innerHTML=html;
+}
+
+let map,layer;
+function drawModel(){
+  buttons('buoyTabs',Object.keys(BUOYS).map(b=>[b,b]),state.buoy,k=>{state.buoy=k;drawModel()});
+  if(!state.model){$('chart').textContent="Couldn't load your wind model.";return}
+  const now=Math.floor(Date.now()/HR)*HR;
+  if(window.L){
+    if(!map){map=L.map('map',{scrollWheelZoom:false,zoomSnap:.25});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map);map.fitBounds(Object.values(BUOYS).map(b=>[b[0],b[1]]),{padding:[34,34]})}
+    layer.clearLayers();
+    for(const b in BUOYS){const v=state.model[b].get(now)||state.model[b].get(now-HR);
+      const arrow=v?'<svg width="30" height="30" viewBox="-15 -15 30 30" style="transform:rotate('+((v.d+180)%360)+'deg)"><path d="M0-13 8 11 0 6-8 11Z" fill="'+(b===state.buoy?'#d9603f':'#e79a72')+'" stroke="#402015"/></svg>':'';
+      L.marker(BUOYS[b],{icon:L.divIcon({className:'buoy',iconSize:[90,50],iconAnchor:[45,15],html:arrow+'<br><span>'+(v?compass(v.d)+' '+Math.round(v.s)+' kt':b)+'</span>'})}).on('click',()=>{state.buoy=b;drawModel()}).addTo(layer)}
+  }else $('map').textContent='Map unavailable.';
+  const pts=[...state.model[state.buoy]].filter(([t])=>t>=now-6*HR).sort((a,b)=>a[0]-b[0]);
+  const age=state.modelStamp?'Forecast file updated '+fmtWhen(Date.parse(state.modelStamp))+'.':'';
+  $('modelAge').textContent=age;
+  if(pts.length<2){$('chart').textContent='The forecast file has run out. Check that your wind model is still updating.';return}
+  const t0=pts[0][0],t1=pts[pts.length-1][0],max=Math.max(15,...pts.map(p=>p[1].s))*1.15;
+  const x=t=>26+(t-t0)/(t1-t0)*330,y=s=>135-s/max*115;
+  let s='<div class="serif" style="font-size:18px">'+state.buoy+' · '+BUOYS[state.buoy][2]+'</div><svg class="chart" viewBox="0 0 364 172" role="img" aria-label="Hourly wind speed in knots">';
+  for(let k=0;k<=max;k+=5)s+='<line x1="26" x2="356" y1="'+y(k)+'" y2="'+y(k)+'" stroke="#1c5a60"/><text x="20" y="'+(y(k)+3)+'" fill="#9dc6c5" font-size="9" text-anchor="end">'+k+'</text>';
+  s+='<polyline fill="none" stroke="#e79a72" stroke-width="2.2" points="'+pts.map(([t,v])=>x(t).toFixed(1)+','+y(v.s).toFixed(1)).join(' ')+'"/>';
+  if(now>=t0&&now<=t1)s+='<line x1="'+x(now)+'" x2="'+x(now)+'" y1="14" y2="135" stroke="#eef6f1" stroke-dasharray="3 3"/><text x="'+x(now)+'" y="10" fill="#eef6f1" font-size="9" text-anchor="middle">now</text>';
+  for(const [t,v] of pts)if(hourOf(t)%6===0){const h=hourOf(t);
+    s+='<g transform="translate('+x(t)+',149) rotate('+((v.d+180)%360)+')"><path d="M0-6 4 5 0 3-4 5Z" fill="#5fd3c4"/></g><text x="'+x(t)+'" y="168" fill="#9dc6c5" font-size="9" text-anchor="middle">'+(h===0?new Date(t).toLocaleDateString('en-US',{timeZone:TZ,weekday:'short'}):(h%12||12)+(h<12?'a':'p'))+'</text>'}
+  $('chart').innerHTML=s+'</svg><div class="muted">Knots. Arrows point the way the wind is blowing.</div>';
+}
+
+function drawTides(){
+  buttons('tideTabs',Object.entries(STATIONS).map(([k,v])=>[k,v.name]),state.station,k=>{state.station=k;drawTides()});
+  const ev=state.tides[state.station],now=Date.now(),h=ev&&tideAt(ev,now),next=ev&&ev.find(e=>e.t>now);
+  if(h==null||h===false||!next){$('tides').textContent="Couldn't load tides.";return}
+  const angle=t=>{const hh=hourOf(t)%12,m=+new Date(t).toLocaleString('en-US',{timeZone:TZ,minute:'2-digit'});return (hh+m/60)*30*Math.PI/180};
+  const level=v=>Math.max(-95,Math.min(95,(2.8-v)*25));
+  const wl=level(h);
+  let s='<div style="text-align:center"><div class="serif big">'+(next.type==='H'?'Rising':'Falling')+', '+h.toFixed(1)+' ft</div><div class="muted">Next '+(next.type==='H'?'high':'low')+' at '+fmtTime(next.t)+' ('+next.h.toFixed(1)+' ft)</div></div>';
+  s+='<svg class="chart" viewBox="-110 -110 220 220" style="max-width:300px;margin:8px auto" role="img" aria-label="Tide clock"><clipPath id="dial"><circle r="100"/></clipPath><circle r="100" fill="#07333a"/>';
+  s+='<g clip-path="url(#dial)"><path fill="#1f8a8c" d="M-200 '+wl+' q25-7 50 0'+' t50 0'.repeat(7)+' V120 H-200Z"><animateTransform attributeName="transform" type="translate" from="0 0" to="100 0" dur="7s" repeatCount="indefinite"/></path></g><circle r="100" fill="none" stroke="#4aa9a6" stroke-width="3"/>';
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;s+='<line x1="'+Math.sin(a)*88+'" y1="'+-Math.cos(a)*88+'" x2="'+Math.sin(a)*97+'" y2="'+-Math.cos(a)*97+'" stroke="#b4dcda" stroke-width="1.5"/>'}
+  for(const type of ['H','L']){const e=ev.find(v=>v.t>now&&v.type===type);if(!e)continue;const a=angle(e.t);s+='<circle cx="'+Math.sin(a)*74+'" cy="'+-Math.cos(a)*74+'" r="9" fill="'+(type==='H'?'#8ff0e0':'#f5cf87')+'"/><text x="'+Math.sin(a)*74+'" y="'+(-Math.cos(a)*74+4)+'" text-anchor="middle" font-size="11" font-weight="800" fill="#07333a">'+type+'</text>'}
+  const a=angle(now);s+='<line x2="'+Math.sin(a)*66+'" y2="'+-Math.cos(a)*66+'" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><circle r="5" fill="#fff"/></svg>';
+  const from=now-4*HR,to=now+32*HR,x=t=>(t-from)/(to-from)*360,y=v=>82-(v+1.5)*9;
+  let pts=[];for(let t=from;t<=to;t+=HR/4){const v=tideAt(ev,t);if(v!=null)pts.push(x(t).toFixed(1)+','+y(v).toFixed(1))}
+  s+='<svg class="chart" viewBox="0 0 360 105" role="img" aria-label="Tide curve"><polyline points="'+pts.join(' ')+'" fill="none" stroke="#5fd3c4" stroke-width="2"/><line x1="'+x(now)+'" x2="'+x(now)+'" y1="4" y2="92" stroke="#eef6f1" stroke-dasharray="3 3"/><circle cx="'+x(now)+'" cy="'+y(h)+'" r="3.5" fill="#fff"/>';
+  for(const e of ev)if(e.t>from+HR&&e.t<to-HR)s+='<text x="'+x(e.t)+'" y="'+(y(e.h)+(e.type==='H'?-6:13))+'" font-size="9" fill="#d3eceb" text-anchor="middle">'+fmtTime(e.t)+'</text>';
+  s+='</svg>';
+  for(const e of ev.filter(v=>v.t>now).slice(0,4))s+='<div class="row"><span>'+(e.type==='H'?'High':'Low')+' · '+fmtWhen(e.t)+'</span><span>'+e.h.toFixed(1)+' ft</span></div>';
+  $('tides').innerHTML=s;
+}
+
+/* General seasonal starting points, written by hand. Not live data. */
+function drawFish(){
+  const m=+dayKey(Date.now()).slice(5,7), warm=m>=6&&m<=10, cool=m<=3||m===12;
+  const troll=warm?['Bonito, barracuda, maybe yellowtail','A small feather jig or cedar plug well astern at easy sailing speed.']
+    :cool?['Slow season: maybe a mackerel or bonito','One small feather jig. Treat a fish as a bonus.']
+    :['Mackerel, bonito, early barracuda','A small feather jig or a small diving plug.'];
+  const anchor=['Calico (kelp) bass','A 4 to 5 inch swimbait on a leadhead, cast along the edge of the kelp. Or squid on a sliding-sinker rig over sand near rock.'];
+  $('fish').innerHTML=[['While sailing',troll],['At anchor',anchor]].map(([k,v])=>'<div class="row"><div><b>'+k+': '+v[0]+'</b><div class="muted">'+v[1]+'</div></div></div>').join('')+
+    '<div class="row"><div><b>Before a line goes in</b><div class="muted">This card does not know what is open. Check your license, size and bag limits, rockfish and lingcod seasons, and the marine protected areas around the islands.</div>'+
+    '<a href="https://wildlife.ca.gov/fishing/ocean/regulations/fishing-map/southern">CDFW southern rules and map</a></div></div>'+
+    '<div class="row"><a href="https://www.sportfishingreport.com/landings/santa-barbara-landing.php">What the Santa Barbara Landing boats caught</a></div>';
+}
+
+
+/* Wing Watch: read straight from the Wing Watch page's own data file. */
+const FLAG={new:'First here!',notable:'eBird rarity',rare:'Rare visitor',off_season:'Off-season'};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const web=u=>/^https:\/\//.test(u||'')?esc(u):'';
+async function loadWing(){
+  try{const {data}=await getJSON('https://gregsusefulstuff.github.io/Wing-Watch-Santa-Barbara/data.json');state.wing=data}catch(e){state.wing=false}
+}
+function drawWing(){
+  const d=state.wing;
+  if(!d){$('wingTabs').textContent='';$('wing').textContent="Couldn't load Wing Watch.";return}
+  const groups=d.groups.filter(g=>g.items.length);
+  if(!groups.length){$('wing').textContent='Nothing flagged in the last 14 days.';return}
+  const g=groups.find(x=>x.id===state.group)||groups[0];
+  buttons('wingTabs',groups.map(x=>[x.id,x.label+' '+x.items.length]),g.id,k=>{state.group=k;state.all=false;drawWing()});
+  const rank=i=>{const n=['new','notable','rare','off_season'].findIndex(f=>i.flags.includes(f));return n<0?9:n};
+  const items=[...g.items].sort((a,b)=>(!a.photo)-(!b.photo)||rank(a)-rank(b)||String(b.latest).localeCompare(a.latest));
+  const day=k=>new Date(k+'T12:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
+  const card=i=>{const x=[...(i.sightings||[])].sort((a,b)=>String(b.date).localeCompare(a.date))[0]||{};
+    return '<div class="find">'+(i.photo&&web(i.photo.url)?'<img loading="lazy" src="'+web(i.photo.url)+'" alt="'+esc(i.common)+'">':'')+'<div>'+
+      (web(x.url)?'<a href="'+web(x.url)+'"><b>'+esc(i.common)+' ›</b></a>':'<b>'+esc(i.common)+'</b>')+
+      '<span class="muted">'+(i.latest?day(i.latest):'')+(x.place?' · '+esc(String(x.place).replace(/, (CA|USA).*$/,'')):'')+'</span><br>'+
+      i.flags.filter(f=>FLAG[f]).map(f=>'<span class="tag">'+FLAG[f]+'</span>').join('')+(i.unconfirmed?'<span class="tag">Unconfirmed</span>':'')+
+      (i.photo?'<span class="credit">'+esc(i.photo.attribution)+'</span>':'')+'</div></div>'};
+  const shown=state.all?items:items.slice(0,4);
+  $('wing').innerHTML='<div class="finds">'+shown.map(card).join('')+'</div>'+(items.length>4?'<button class="more" id="wingMore">'+(state.all?'Show fewer':'Show all '+items.length)+'</button>':'')+
+    '<div class="muted">Wing Watch last updated '+fmtWhen(Date.parse(d.generated))+'.</div>';
+  const more=$('wingMore');if(more)more.onclick=()=>{state.all=!state.all;drawWing()};
+}
+
+/* 2025 commercial landings, Santa Barbara port area, pounds by month. Copied from CDFW's Marine Fisheries Data Explorer.
+   null = withheld by CDFW as confidential. */
+const n=null;
+const CATCH=[
+ ['Lobster',[60715,37360,24058,0,0,0,0,0,0,163303,133377,100613],519425],
+ ['Halibut',[12639,13664,12102,25401,28115,35180,28414,23355,20644,16793,6675,7496],230477],
+ ['White seabass',[7354,4992,220,n,n,45444,34768,8088,1996,4757,3320,613],111790],
+ ['Yellowtail',[0,0,0,0,0,410,1927,n,n,95,1316,n]],
+ ['Barracuda',[0,0,0,0,0,133,102,476,61,n,0,0]],
+ ['Bluefin tuna',[0,0,0,0,0,980,5868,5517,1383,n,n,0]],
+ ['Vermilion rockfish',[15333,6840,12392,8089,13877,9695,8144,13157,16483,6582,11886,12397],134873],
+ ['Sheephead',[n,n,n,1794,3033,8152,5008,7196,2944,3044,2007,4512],40075],
+ ['Ocean whitefish',[1718,849,732,1805,1332,805,671,1409,1626,443,1532,1967]],
+ ['Lingcod',[996,188,595,242,191,145,206,263,445,245,445,608]]];
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function drawCatch(){
+  const m=+dayKey(Date.now()).slice(5,7)-1;
+  const lb=v=>v==null?'withheld':v.toLocaleString('en-US')+' lb';
+  const strong=CATCH.filter(([,v])=>v[m]!=null&&v[m]>=.6*Math.max(...v)).map(r=>r[0].toLowerCase());
+  let h='<div class="tiles"><div><b>83.7M</b>pounds landed</div><div><b>94%</b>was market squid</div><div><b>5.4M</b>lb everything else</div></div>';
+  h+='<div class="summary serif">'+(strong.length?'In '+MON[m]+' 2025, these were near their best month: '+strong.join(', ')+'.':'In '+MON[m]+' 2025, none of these was near its best month.')+'</div>';
+  h+='<div class="heat"><span></span>'+MON.map((x,i)=>'<span class="m"'+(i===m?' style="color:#fff;font-weight:800"':'')+'>'+x[0]+'</span>').join('');
+  for(const [name,v] of CATCH){const max=Math.max(...v);
+    h+='<span>'+name+'</span>'+v.map((x,i)=>{const t=name+', '+MON[i]+' 2025: '+lb(x);
+      return '<i class="'+(x==null?'na':'')+(i===m?' cur':'')+'" title="'+t+'" data-t="'+t+'"'+(x==null?'':' style="background:'+(x?'rgba(95,211,196,'+(.18+.82*x/max).toFixed(2)+')':'#07333a')+'"')+'></i>'}).join('')}
+  h+='</div><div class="muted" id="catchPick">Tap a square for pounds. Each row is shaded against its own best month. Striped = withheld.</div>';
+  const top=[['Red sea urchin',1623123],['Yellow rock crab',618440],['Spiny lobster',519425],['Ridgeback prawn',461704],['Red rock crab',267881],['N. anchovy',233340],['Calif. halibut',230477]];
+  h+='<h3>Biggest catches after squid</h3>'+top.map(([k,v])=>'<div class="bar"><span>'+k+'</span><div><i style="width:'+(100*v/top[0][1]).toFixed(1)+'%"></i></div><span>'+(v>=1e6?(v/1e6).toFixed(1)+'M':Math.round(v/1000)+'k')+'</span></div>').join('');
+  h+='<p class="muted">Commercial boats only, one year, Santa Barbara port area (including Ventura and Oxnard). Seasons, rules and effort shape these as much as where the fish are, and a strong month does not mean it is open to you. Private-boat catch is not included yet.</p>'+
+    '<a href="https://mfde.wildlife.ca.gov/summarize/CaliforniaCommercialLandings/">CDFW landings data</a>';
+  $('catch').innerHTML=h;
+  $('catch').querySelectorAll('.heat i').forEach(c=>c.onclick=()=>{$('catchPick').textContent=c.dataset.t});
+}
+
+function drawHeader(){
+  const now=Date.now(),h=hourOf(now);
+  $('greet').textContent=h<12?'Good morning,':h<17?'Good afternoon,':'Good evening,';
+  $('date').textContent=new Date(now).toLocaleDateString('en-US',{timeZone:TZ,weekday:'long',month:'long',day:'numeric'});
+  const d=state.wx&&state.wx.harbor.daily, i=d?Math.max(0,d.sunrise.findIndex(t=>dayKey(t*1000)===dayKey(now))):0;
+  const rise=d?d.sunrise[i]*1000:laEpoch(dayKey(now),7), set=d?d.sunset[i]*1000:laEpoch(dayKey(now),18);
+  const twilight=Math.min(Math.abs(now-rise),Math.abs(now-set))<45*60000, isDay=now>rise&&now<set;
+  const sky=twilight?['#1d4a5c','#e8a26f']:isDay?['#2b8f99','#bfe6e0']:['#031a1f','#12474f'];
+  const p=(((now/86400000+2440587.5-2451550.26)/29.530588853)%1+1)%1, lit=(1-Math.cos(2*Math.PI*p))/2;
+  const r=18,c=Math.cos(2*Math.PI*p),wax=p<.5;
+  const moon='M0,-'+r+' A'+r+','+r+' 0 0 '+(wax?1:0)+' 0,'+r+' A'+(r*Math.abs(c)).toFixed(2)+','+r+' 0 0 '+(wax?(c>0?0:1):(c>0?1:0))+' 0,-'+r+'Z';
+  const ev=state.tides.sb, level=ev?tideAt(ev,now):null, sea=268-((level==null?2.8:level)-2.8)*5;
+  const wxNow=f=>{const v=pick(state.wx&&state.wx.harbor,f,[Math.floor(now/HR)*HR])[0];return v==null?null:v};
+  const code=wxNow('weather_code'), cover=wxNow('cloud_cover')||0, mm=wxNow('precipitation')||0;
+  const storm=code>=95, foggy=code===45||code===48;
+  const rain=storm||[65,67,82].includes(code)?3:[63,81,55].includes(code)?2:(code>=51&&code<=82)||mm>=.1?1:0;
+  const grey=Math.max(rain?.55+rain*.1:0, cover>60?(cover-60)/40*.7:0);
+  const skyWords=storm?'Thunderstorms':rain?['','Light rain','Rain','Heavy rain'][rain]:foggy?'Fog':code==null?'':cover>85?'Overcast':cover>60?'Mostly cloudy':cover>20?'Partly cloudy':'Clear';
+  const moving=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const slide=(from,to,dur,begin=0)=>moving?'<animateTransform attributeName="transform" type="translate" from="'+from+'" to="'+to+'" dur="'+dur+'s" begin="'+begin+'s" repeatCount="indefinite"/>':'';
+  let s='<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+sky[0]+'"/><stop offset=".65" stop-color="'+sky[1]+'"/></linearGradient></defs><rect width="400" height="420" fill="url(#sky)"/>';
+  if(!isDay&&!twilight)for(let k=0;k<40;k++)s+='<circle cx="'+(k*97%400)+'" cy="'+(k*53%180)+'" r="'+(k%3?0.8:1.4)+'" fill="#fff" opacity=".6"/>';
+  s+='<g transform="translate(345,135)"><circle r="18" fill="#fff" opacity=".12"/><path d="'+moon+'" fill="#f4efd0"/></g>';
+  if(grey)s+='<rect width="400" height="280" fill="'+(isDay?'#66787d':'#14222a')+'" opacity="'+grey.toFixed(2)+'"/>';
+  const clouds=cover>20?Math.min(9,Math.round(cover/11)):rain?6:0, shade=rain?'#8b9a9e':grey?'#b9c6c8':'#eef6f1';
+  const drift=(wxNow('wind_direction_10m')!=null&&Math.sin(wxNow('wind_direction_10m')*Math.PI/180)>0)?-1:1;
+  for(let k=0;k<clouds;k++){const x=(k*113+30)%400, y=62+(k*41%108), z=.7+(k%3)*.25;
+    s+='<g><g transform="translate('+x+','+y+') scale('+z+')" fill="'+shade+'" opacity="'+(isDay?.62:.3)+'"><ellipse rx="34" ry="11"/><ellipse cx="-10" cy="-7" rx="17" ry="12"/><ellipse cx="13" cy="-5" rx="14" ry="9"/></g>'+slide((-18*drift)+' 0',(18*drift)+' 0',60+k*7)+'</g>'}
+  s+='<path d="M0 230 40 205 85 214 140 170 185 196 225 160 270 188 315 150 360 182 400 165 400 280 0 280Z" fill="#3d6b6c"/><path d="M0 248 60 226 120 240 175 214 240 236 300 208 350 230 400 215 400 280 0 280Z" fill="#21484a"/>';
+  if(foggy){s+='<defs><linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4eeec" stop-opacity="0"/><stop offset=".5" stop-color="#e4eeec" stop-opacity=".62"/><stop offset="1" stop-color="#e4eeec" stop-opacity="0"/></linearGradient></defs>';
+    for(let k=0;k<2;k++)s+='<g><rect x="-60" y="'+(178+k*40)+'" width="520" height="'+(70+k*14)+'" fill="url(#fog)"/>'+slide('-30 0','30 0',34+k*11)+'</g>'}
+  s+='<rect y="'+sea+'" width="400" height="'+(420-sea)+'" fill="#0f5a60"/>';
+  s+='<path d="M10 '+sea+'q28-22 52-13t40 13ZM112 '+sea+'q20-12 38-6t26 6Z" fill="#143a3d"/>';
+  /* Wind and swell for this hour. The view looks north, so a west wind blows left to right. */
+  const hourNow=Math.floor(now/HR)*HR;
+  const val=(src,f)=>{const v=pick(src,f,[hourNow])[0];return v==null?null:v};
+  const hw=state.wx&&state.wx.harbor, ms=state.marine&&state.marine.mid;
+  const ws=val(hw,'wind_speed_10m'), wd=val(hw,'wind_direction_10m'), sw=val(ms,'wave_height'), per=val(ms,'wave_period');
+  const move=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const anim=(type,values,dur,extra='')=>move?'<animateTransform attributeName="transform" type="'+type+'" values="'+values+'" dur="'+dur+'s" repeatCount="indefinite" '+extra+'/>':'';
+  const amp=sw==null?0.8:Math.min(11,.8+sw*1.7), T=per?Math.max(4,Math.min(20,per)):9, L=Math.round(36+T*7);
+  for(let k=0;k<5;k++){const y=sea+12+k*21, a=(amp*(.55+k*.15)).toFixed(1);
+    let d='M'+(-2*L+(k*37%L))+' '+y;for(let x=0;x<400+3*L;x+=L)d+=' q'+L/4+' '+(-a)+' '+L/2+' 0 t'+L/2+' 0';
+    s+='<g><path d="'+d+'" fill="none" stroke="#8fded6" stroke-width="1.3" opacity="'+(.22+k*.05)+'"/>'+anim('translate','0 0;'+L+' 0',T)+'</g>'}
+  const side=wd!=null&&Math.sin(wd*Math.PI/180)>0?-1:1;
+  if(ws!=null){const count=Math.min(8,Math.round(ws/2.5)), dur=Math.max(3.5,20-ws).toFixed(1);
+    for(let k=0;k<count;k++){const y=112+(k*47%105), x=(k*131%400), len=14+ws*1.6, begin=-(k*dur/count).toFixed(1);
+      if(move)s+='<g opacity="0"><path d="M'+x+' '+y+'q'+len/2+' -3 '+len+' 0" fill="none" stroke="#eef6f1" stroke-width="1.2" stroke-linecap="round"/>'+anim('translate',(-45*side)+' 0;'+(45*side)+' 0',dur,'begin="'+begin+'s"')+'<animate attributeName="opacity" values="0;.5;0" dur="'+dur+'s" begin="'+begin+'s" repeatCount="indefinite"/></g>';
+      else s+='<path d="M'+x+' '+y+'h'+len+'" stroke="#eef6f1" stroke-width="1.2" opacity=".35"/>'}}
+  const heel=ws==null?0:side*Math.min(12,ws*.6), bob=(amp*.7).toFixed(1);
+  let flag='';
+  if(ws!=null){const len=10+Math.min(22,ws), droop=Math.max(0,14-ws)*4.5, flap=Math.min(9,2+ws*.3);
+    flag='<g transform="translate(0,-78)"><g transform="scale('+side+',1) rotate('+droop+')"><g><path d="M0 0 '+len+' 4 0 8Z" fill="#f2a65a"/>'+anim('rotate',(-flap)+';'+flap+';'+(-flap),Math.max(.6,2.4-ws*.09).toFixed(2))+'</g></g></g>'}
+  s+='<g transform="translate(300,'+(sea+34)+')"><g>'+anim('translate','0 -'+bob+';0 '+bob+';0 -'+bob,T)+'<g transform="rotate('+heel+')"><path d="M0-78V0" stroke="#eef6f1" stroke-width="2"/><path d="M0-76 56-7M0-56 31-6" stroke="#eef6f1" stroke-width=".8" opacity=".7"/><path d="M-2-72Q-27-44-31-12H-2Z" fill="#eef6f1" opacity=".94"/><path d="M-33-11H0" stroke="#eef6f1" stroke-width="1.6"/><path d="M7-66Q36-44 52-11 37-19 24-18Z" fill="#eef6f1" opacity=".9"/><path d="M3-52Q18-32 28-8L4-10Z" fill="#dcefe9" opacity=".95"/><path d="M36-4 57-8" stroke="#eef6f1" stroke-width="2" stroke-linecap="round"/><path d="M-32-6-28 7Q-4 13 24 8L42-5Q6 0-32-6Z" fill="#8a3b2e"/>'+flag+'</g></g></g>';
+  if(rain){const n=rain*45, len=8+rain*3, dur=(1.3-rain*.2).toFixed(2);
+    for(let k=0;k<n;k++){const x=(k*73%430)-15, y=(k*149%380);
+      s+='<g><path d="M'+x+' '+y+'l'+(2*drift)+' '+len+'" stroke="#d6ebee" stroke-width="1" opacity=".55"/>'+slide('0 -40',(8*drift)+' 40',dur,-(k%9)/9*dur)+'</g>'}}
+  s+='<rect y="330" width="400" height="90" fill="#062a2e" opacity=".45"/>';
+  $('scene').innerHTML=s;
+  const wx=state.wx&&state.wx.harbor, t=Math.floor(now/HR)*HR;
+  if(wx){const temp=pick(wx,'temperature_2m',[t])[0],ws=pick(wx,'wind_speed_10m',[t])[0],wd=pick(wx,'wind_direction_10m',[t])[0];
+    $('temp').textContent=temp!=null?Math.round(temp)+'°':'--°';$('nowwind').textContent=(skyWords?skyWords+' · ':'')+(ws!=null?compass(wd)+' '+Math.round(ws)+' kt':'')}
+  else if(state.wx===false)$('nowwind').textContent='weather unavailable';
+  const swellNow=sw==null?'':'Swell '+sw.toFixed(1)+' ft'+(per?' at '+Math.round(per)+' s':'')+' · ';
+  $('nowline').textContent=swellNow+(level!=null?'Tide '+level.toFixed(1)+' ft · ':'')+'Moon '+Math.round(lit*100)+'% lit · Sun '+fmtTime(rise)+' – '+fmtTime(set);
+  if(!d)$('nowline').textContent=swellNow+(level!=null?'Tide '+level.toFixed(1)+' ft · ':'')+'Moon '+Math.round(lit*100)+'% lit';
+}
+
+function drawAll(){for(const f of [drawHeader,drawAlerts,drawSail,drawModel,drawIslands,drawTides,drawWing,drawCatch,drawFish]){try{f()}catch(e){console.error(e)}}}
+let busy=false;
+async function refresh(){
+  if(busy)return;busy=true;
+  await Promise.all([loadWx(),loadMarine(),loadModel(),loadAlerts(),loadTides('sb'),loadTides('sci'),loadWing()]);
+  busy=false;drawAll();
+}
+refresh();
+setInterval(refresh,15*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-state.checked>5*60000)refresh()});
+</script>
+</body>
+</html>
